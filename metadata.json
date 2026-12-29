@@ -1,0 +1,6 @@
+{
+  "name": "Lunéa Joias",
+  "description": "Loja virtual de joias em prata 925 e prata 925 banhada a ouro 18k com checkout PIX sem comissão, cálculo de frete via CEP, área do cliente e painel administrativo completo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
