@@ -9,6 +9,7 @@ import {
   MessageSquare,
   Package,
   Plus,
+  RotateCcw,
   Settings,
   ShoppingBag,
   Sparkles,
@@ -37,6 +38,7 @@ import type {
   StoreSettings,
 } from '../types';
 import {
+  CATEGORIES,
   CATEGORY_LABELS,
   ORDER_DELIVERY_LABELS,
   ORDER_FULFILLMENT_LABELS,
@@ -47,7 +49,7 @@ import {
   formatBRL,
   formatCep,
 } from '../lib/storefront';
-import { SafeImage } from './BrandMark';
+import { MoonStarMark, SafeImage } from './BrandMark';
 import { FinanceModule } from './admin/FinanceModule';
 import { PricingModule } from './admin/PricingModule';
 import { ProductsManager } from './admin/ProductsManager';
@@ -136,6 +138,7 @@ export function AdminPage({ adminToken, onAdminAuth, onStoreChanged }: AdminPage
 
   // Settings draft
   const [settingsDraft, setSettingsDraft] = useState<StoreSettings | null>(null);
+  const [uploadingCategory, setUploadingCategory] = useState<string | null>(null);
 
   // Order tracking draft map & delivery filter
   const [trackingDrafts, setTrackingDrafts] = useState<Record<string, string>>({});
@@ -168,7 +171,10 @@ export function AdminPage({ adminToken, onAdminAuth, onStoreChanged }: AdminPage
     try {
       const res = await apiRequest<DashboardData>('/api/admin/dashboard', {}, adminToken);
       setData(res);
-      setSettingsDraft(res.settings);
+      setSettingsDraft({
+        ...res.settings,
+        categoryImages: { ...(res.settings.categoryImages || {}) },
+      });
       const map: Record<string, string> = {};
       for (const o of res.orders) map[o.id] = o.trackingCode || '';
       setTrackingDrafts(map);
@@ -249,6 +255,55 @@ export function AdminPage({ adminToken, onAdminAuth, onStoreChanged }: AdminPage
     };
     reader.readAsDataURL(file);
     e.target.value = '';
+  };
+
+  const handleUploadCategoryImage = (slug: string, e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !adminToken) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      flash('err', 'Envie apenas imagens PNG, JPG ou WebP.');
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      flash('err', 'A imagem deve ter no máximo 3 MB.');
+      return;
+    }
+    setUploadingCategory(slug);
+    const reader = new FileReader();
+    reader.onerror = () => {
+      setUploadingCategory(null);
+      flash('err', 'Não foi possível ler o arquivo selecionado.');
+    };
+    reader.onload = async () => {
+      try {
+        const res = await apiRequest<{ url: string }>(
+          '/api/admin/upload',
+          {
+            method: 'POST',
+            body: JSON.stringify({ dataUrl: String(reader.result) }),
+          },
+          adminToken,
+        );
+        setSettingsDraft((prev) =>
+          prev
+            ? {
+                ...prev,
+                categoryImages: {
+                  ...(prev.categoryImages || {}),
+                  [slug]: res.url,
+                },
+              }
+            : prev,
+        );
+        flash('ok', 'Imagem enviada! Clique em "Salvar imagens das categorias" para aplicar na loja.');
+      } catch (err) {
+        flash('err', err instanceof Error ? err.message : 'Falha ao enviar imagem.');
+      } finally {
+        setUploadingCategory(null);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveProduct = async (e: FormEvent) => {
@@ -916,6 +971,136 @@ export function AdminPage({ adminToken, onAdminAuth, onStoreChanged }: AdminPage
                 <button type="submit" className="bg-[#2A7E82] px-6 py-2.5 text-xs font-medium text-white hover:bg-[#21666A]">
                   Salvar textos
                 </button>
+              </form>
+
+              <form onSubmit={handleSaveSettings} className="border border-[#E5DFD5] bg-white p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                  <div>
+                    <h2 className="font-serif text-2xl font-medium text-[#242321]">
+                      Imagens das categorias na página inicial
+                    </h2>
+                    <p className="text-xs text-[#68645D] mt-1">
+                      Envie uma foto do seu dispositivo (PNG, JPG ou WebP até 3 MB) ou cole o link de uma imagem para cada coleção.
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    className="bg-[#2A7E82] px-5 py-2.5 text-xs font-medium text-white hover:bg-[#21666A] shrink-0 self-start sm:self-auto"
+                  >
+                    Salvar imagens das categorias
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {CATEGORIES.map((cat) => {
+                    const customUrl = settingsDraft.categoryImages?.[cat.slug] || '';
+                    const previewUrl = customUrl || cat.image;
+                    const isUploading = uploadingCategory === cat.slug;
+                    return (
+                      <div
+                        key={cat.slug}
+                        className="border border-[#E5DFD5] bg-[#FAF8F4] p-3.5 flex gap-3.5 items-start"
+                      >
+                        <div className="w-24 aspect-[4/3] shrink-0 overflow-hidden border border-[#E5DFD5] bg-[#F3EFE8] flex items-center justify-center">
+                          {previewUrl ? (
+                            <SafeImage
+                              src={previewUrl}
+                              alt={cat.name}
+                              fallbackTitle={cat.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex flex-col items-center justify-center gap-1 p-2 text-center bg-gradient-to-br from-[#F3EFE8] via-[#FAF8F4] to-[#EAF3F3] h-full w-full">
+                              <MoonStarMark className="h-4 w-4 text-[#2A7E82]" />
+                              <span className="text-[10px] text-[#68645D]">Padrão</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <h3 className="text-sm font-medium text-[#242321] truncate">{cat.name}</h3>
+                              <p className="text-[11px] text-[#68645D] truncate">{cat.subtitle}</p>
+                            </div>
+                            <span
+                              className={`text-[10px] font-medium shrink-0 ${
+                                customUrl ? 'text-[#21666A]' : 'text-[#68645D]'
+                              }`}
+                            >
+                              {customUrl ? 'Personalizada' : 'Padrão'}
+                            </span>
+                          </div>
+
+                          <input
+                            type="text"
+                            value={customUrl}
+                            placeholder="Cole um link https://... ou envie uma foto"
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              setSettingsDraft((prev) => {
+                                if (!prev) return prev;
+                                const nextMap = { ...(prev.categoryImages || {}) };
+                                if (nextVal) {
+                                  nextMap[cat.slug] = nextVal;
+                                } else {
+                                  delete nextMap[cat.slug];
+                                }
+                                return { ...prev, categoryImages: nextMap };
+                              });
+                            }}
+                            className="w-full border border-[#E5DFD5] bg-white px-2.5 py-1.5 text-[11px] text-[#242321] focus:border-[#2A7E82] focus:outline-none"
+                          />
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label
+                              className={`inline-flex items-center gap-1.5 border border-[#2A7E82] px-2.5 py-1 text-[11px] font-medium text-[#2A7E82] bg-white hover:bg-[#EAF3F3] transition-colors ${
+                                isUploading ? 'opacity-60 pointer-events-none' : 'cursor-pointer'
+                              }`}
+                            >
+                              <Upload className="h-3 w-3" strokeWidth={1.7} />
+                              {isUploading ? 'Enviando...' : 'Enviar foto'}
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                className="hidden"
+                                disabled={isUploading}
+                                onChange={(e) => handleUploadCategoryImage(cat.slug, e)}
+                              />
+                            </label>
+
+                            {customUrl && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSettingsDraft((prev) => {
+                                    if (!prev) return prev;
+                                    const nextMap = { ...(prev.categoryImages || {}) };
+                                    delete nextMap[cat.slug];
+                                    return { ...prev, categoryImages: nextMap };
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-[#68645D] hover:text-[#242321]"
+                              >
+                                <RotateCcw className="h-3 w-3" strokeWidth={1.7} />
+                                Restaurar padrão
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-1 flex justify-end">
+                  <button
+                    type="submit"
+                    className="bg-[#2A7E82] px-6 py-2.5 text-xs font-medium text-white hover:bg-[#21666A]"
+                  >
+                    Salvar imagens das categorias
+                  </button>
+                </div>
               </form>
 
               <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6">

@@ -705,6 +705,7 @@ function createInitialData(): StoreData {
     pickupAddress: '',
     pickupHours: '',
     pickupInstructions: '',
+    categoryImages: {},
   };
 
   return {

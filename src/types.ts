@@ -289,6 +289,7 @@ export interface StoreSettings {
   pickupAddress: string;
   pickupHours: string;
   pickupInstructions: string;
+  categoryImages?: Record<string, string>;
 }
 
 export interface AdminOverviewStats {

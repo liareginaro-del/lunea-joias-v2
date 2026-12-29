@@ -23,6 +23,7 @@ export interface PublicSettings {
   pickupAddress: string;
   pickupHours: string;
   pickupInstructions: string;
+  categoryImages?: Record<string, string>;
 }
 
 export const STUDIO_IMAGE_PATHS = {

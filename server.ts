@@ -330,6 +330,7 @@ function getPublicSettings() {
     pickupAddress: s.pickupAddress,
     pickupHours: s.pickupHours,
     pickupInstructions: s.pickupInstructions,
+    categoryImages: s.categoryImages || {},
   };
 }
 
@@ -2049,6 +2050,18 @@ async function startServer() {
 
   // Admin Settings Update
   const validPixTypes: PixKeyType[] = ['cpf', 'cnpj', 'email', 'phone', 'random'];
+  const validCategoryImageSlugs: CategorySlug[] = [
+    'aneis',
+    'colares',
+    'gargantilhas',
+    'pulseiras',
+    'braceletes',
+    'brincos',
+    'conjuntos',
+    'tornozeleiras',
+    'novidades',
+    'ouro-18k',
+  ];
 
   app.put('/api/admin/settings', requireAdmin, async (req, res) => {
     const store = loadStore();
@@ -2084,6 +2097,22 @@ async function startServer() {
     if (typeof b.pickupAddress === 'string') s.pickupAddress = b.pickupAddress.trim().slice(0, 400);
     if (typeof b.pickupHours === 'string') s.pickupHours = b.pickupHours.trim().slice(0, 300);
     if (typeof b.pickupInstructions === 'string') s.pickupInstructions = b.pickupInstructions.trim().slice(0, 600);
+
+    if (b.categoryImages && typeof b.categoryImages === 'object' && !Array.isArray(b.categoryImages)) {
+      const nextCategoryImages: Record<string, string> = {};
+      for (const slug of validCategoryImageSlugs) {
+        const raw = (b.categoryImages as Record<string, unknown>)[slug];
+        if (typeof raw !== 'string') continue;
+        const trimmed = raw.trim().slice(0, 500);
+        if (!trimmed) continue;
+        if (!isSafeUrl(trimmed)) {
+          res.status(400).json({ error: `Link de imagem inválido para a categoria "${slug}". Use um endereço http/https ou envie uma foto.` });
+          return;
+        }
+        nextCategoryImages[slug] = trimmed;
+      }
+      s.categoryImages = nextCategoryImages;
+    }
 
     await persistStore(store);
     res.json({ settings: store.settings, publicSettings: getPublicSettings() });

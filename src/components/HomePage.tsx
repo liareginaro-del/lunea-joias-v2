@@ -164,7 +164,9 @@ export function HomePage({
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-          {CATEGORIES.map((cat) => (
+          {CATEGORIES.map((cat) => {
+            const categoryImage = settings.categoryImages?.[cat.slug] || cat.image;
+            return (
             <button
               key={cat.slug}
               type="button"
@@ -177,10 +179,10 @@ export function HomePage({
                 cat.slug === 'ouro-18k' ? 'col-span-2 md:col-span-1 lg:col-span-2' : ''
               }`}
             >
-              {cat.image ? (
+              {categoryImage ? (
                 <div className={`w-full overflow-hidden bg-[#F3EFE8] ${cat.slug === 'ouro-18k' ? 'aspect-[16/9] lg:aspect-[2/1]' : 'aspect-[4/3]'}`}>
                   <SafeImage
-                    src={cat.image}
+                    src={categoryImage}
                     alt={cat.name}
                     fallbackTitle={cat.name}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
@@ -202,7 +204,8 @@ export function HomePage({
                 <ArrowRight className="h-4 w-4 text-[#A68B5B] shrink-0 transition-transform group-hover:translate-x-0.5" />
               </div>
             </button>
-          ))}
+            );
+          })}
         </div>
       </section>
 
